@@ -2,7 +2,7 @@ import {sharing} from './share-ui.mjs';
 import {canSend} from './share-config.mjs';
 import {hotelPhotos} from './hotel-photos.mjs';
 import {fillPlacePhotos} from './place-batch.mjs';
-import {LocalRepository,uid,createTrip,accommodationsFor,saveAccommodations,daysFor,stopsFor,placeFor,insertStop,reorder,removeStop,removeTrip,mapsSearch,mapsRoute,validateDB,categories,modes,localDate,initialDay,nextStop,legsFor,legOrigins,reviewChangedLegs} from './domain.mjs';
+import {LocalRepository,uid,createTrip,accommodationsFor,saveAccommodations,daysFor,stopsFor,placeFor,insertStop,reorder,removeStop,removeLeg,removeTrip,mapsSearch,mapsRoute,validateDB,categories,modes,localDate,initialDay,nextStop,legsFor,legOrigins,reviewChangedLegs} from './domain.mjs';
 import {makeImportUI} from './import-ui.mjs';
 import {appendImportedTrip} from './trip-import.mjs';
 import {mapsLaunchTarget,installMapsFallback} from './maps-launch.mjs';
@@ -89,7 +89,7 @@ function legMeta(s){
  return parts.length?'<span class="leg-estimate">Ca. '+E(parts.join(' · '))+'</span>':'';
 }
 function legCard(prev,p,s){
- if(!prev||!p)return '';
+ if(!prev||!p||s.legDeleted)return '';
  const known=s.mode!=='none'&&s.mode!=='unset',modeLabel=s.mode==='unset'?'Transport ikke valgt':modes[s.mode]||modes.unset;
  const route=known?link(mapsRoute(prev,p,s.mode),'Vis etape i Maps<svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8z"/></svg>','btn leg-nav'): '';
  return '<div class="leg '+(s.mode==='none'?'no-transport':'')+(s.mode==='unset'?'unplanned':'')+'"><div class="leg-line"><span class="leg-node">'+categoryIcon(s.mode)+'</span></div><div class="leg-details"><div class="leg-info"><div class="leg-mode"><b>'+E(modeLabel)+'</b>'+legMeta(s)+(s.routeReview?'<span class="leg-review">Kontrollér etapen</span>':'')+'</div><div class="leg-endpoints"><span>'+E(prev.name)+'</span><span class="endpoint-arrow" aria-hidden="true">→</span><span>'+E(p.name)+'</span></div>'+(s.transport?'<small>'+E(s.transport)+'</small>':'')+'</div><div class="leg-actions">'+route+(!onTrip()||s.mode==='unset'||s.routeReview?btn('edit-leg',s.mode==='unset'?'Vælg transportform':'Redigér etape','btn leg-edit',idAttr(s.id)):'')+'</div></div></div>';
@@ -116,7 +116,7 @@ function plan(){
 }
 function routes(){
  const t=trip(),d=day();if(!t)return empty();if(!d)return '<div class="card empty">Ingen dage endnu.</div>';
- const legs=legsFor(db,d.id),actual=legs.filter(l=>l.s.mode!=='none');
+ const legs=legsFor(db,d.id).filter(l=>!l.s.legDeleted),actual=legs.filter(l=>l.s.mode!=='none');
  return tripPicker()+'<div class="page-title"><h1>Ruter</h1><p>Transport fra sted til sted · '+E(t.name)+'</p></div>'+dates(t)+'<div class="card route-intro"><h2>'+E(d.title||firstUpper(long(d.date)))+'</h2><p>Vælg en transportetape for at redigere transportform og noter. Google Maps viser den aktuelle rute og rejsetid.</p>'+routeSummary(actual)+'</div>'+(!legs.length?'<div class="card empty">Ingen ruter mellem dagens steder endnu.</div>':legs.map((l,i)=>'<article class="card route-card"><div class="route-number">'+categoryIcon(l.s.mode)+'</div><div class="route-main"><div class="leg-mode"><span class="category">'+E(l.s.mode==='unset'?'Transport ikke valgt':modes[l.s.mode]||modes.unset)+'</span>'+legMeta(l.s)+(l.s.routeReview?'<span class="leg-review">Kontrollér etapen</span>':'')+'</div><div class="route-endpoints"><div><i></i>'+E(l.from.name)+'</div><div><i class="end"></i>'+E(l.to.name)+'</div></div>'+(l.s.transport?'<p>'+E(l.s.transport)+'</p>':'')+'<div class="route-actions">'+(l.s.mode!=='none'&&l.s.mode!=='unset'?link(mapsRoute(l.from,l.to,l.s.mode),'Vis etape i Maps','btn primary'):'')+btn('edit-leg',l.s.mode==='unset'?'Vælg transportform':'Redigér etape','btn secondary',idAttr(l.s.id))+'</div></div></article>').join(''))+'<div class="hint">Google Maps kræver internet til beregning af nye ruter. Planlagte stop, transportnoter og dine egne estimater gemmes i TripSteps.</div>';
 }
 function batchPhotos(){
@@ -160,7 +160,7 @@ function places(){
 }
 function welcome(replay=false){openIntro({hasTrips:db.trips.length>0,icon:categoryIcon,create:()=>importer.chooser(),replay})}
 function settings(){
- return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Du bruger TripSteps uden login. Dine rejser er gemt i denne browser på denne enhed. Andre, der bruger samme browserprofil, kan se dem.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Modtag en delt rejse via + Ny rejse i rejseoversigten.</p>'+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 32 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
+ return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Du bruger TripSteps uden login. Dine rejser er gemt i denne browser på denne enhed. Andre, der bruger samme browserprofil, kan se dem.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Modtag en delt rejse via + Ny rejse i rejseoversigten.</p>'+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 33 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
 }
 function empty(){return '<div class="card empty"><h1>Din næste rejse starter her</h1><p>Opret, modtag eller importér en rejse.</p>'+btn('add-trip','＋ Ny rejse','btn primary')+'</div>'}
 function storageWarning(){
@@ -305,12 +305,12 @@ function tripModal(edit=false){
  dialog.querySelector('#accommodation-list').addEventListener('click',e=>{const el=e.target.closest('[data-remove-hotel]');if(el){draft.splice(Number(el.dataset.removeHotel),1);drawHotels()}});
 }
 function legModal(s){
- if(!s)return;const leg=legsFor(db,s.dayId).find(l=>l.s.id===s.id);if(!leg){notify('Etapen har ikke et foregående rejsepunkt.');return}
+ if(!s||s.legDeleted)return;const leg=legsFor(db,s.dayId).find(l=>l.s.id===s.id);if(!leg){notify('Etapen har ikke et foregående rejsepunkt.');return}
  const {from,to}=leg;
  modal('Redigér transportetape','<div class="leg-modal-route"><strong>'+E(from.name)+'</strong><span>↓</span><strong>'+E(to.name)+'</strong></div>'+(s.routeReview?'<p class="leg-review">Rækkefølgen er ændret. Kontrollér transportform og noter for den nye etape.</p>':'')+'<label>Transportform<select name="mode">'+options(modes,s.mode||'unset')+'</select></label>'+area('Transportnoter','transport',s.transport,'Fx PATH Newport → 33rd Street')+'<div class="form-grid"><label>Estimeret tid (min.)<input type="number" name="durationMinutes" min="1" max="10080" step="1" value="'+E(s.durationMinutes??'')+'" placeholder="Valgfrit"></label><label>Estimeret afstand (km)<input type="number" name="distanceKm" min="0.01" max="50000" step="0.01" value="'+E(s.distanceKm??'')+'" placeholder="Valgfrit"></label></div><p class="hint">Estimeret tid og afstand kan indtastes manuelt. Google Maps viser aktuelle ruter og tider.</p>',v=>{
   s.mode=v.mode;s.transport=v.transport.trim();s.durationMinutes=v.durationMinutes?Number(v.durationMinutes):null;s.distanceKm=v.distanceKm?Number(v.distanceKm):null;s.routeReview=false;
   persist('Transportetapen er gemt');return true;
- });
+ },btn('delete-leg','Slet transportetape','btn danger',idAttr(s.id)));
 }
 function viewStopPhoto(s){
  if(!s)return;const p=placeFor(db,s),image=photoFor(s,p);if(!image)return;
@@ -325,7 +325,7 @@ function stopModal(s=null,preset=null){
  const lodgings=accommodationsFor(db,tripId),hotelIds=new Set(lodgings.map(x=>x.id));
  const placeOption=x=>'<option value="'+E(x.id)+'" '+(p?.id===x.id?' selected':'')+'>'+E(x.name)+'</option>';
  const picker='<label>Brug gemt sted eller overnatning<select id="saved-place"><option value="">Opret nyt sted</option>'+(lodgings.length?'<optgroup label="Rejsens overnatninger">'+lodgings.map(placeOption).join('')+'</optgroup>':'')+'<optgroup label="Andre gemte steder">'+currentPlaces.filter(x=>!hotelIds.has(x.id)).map(placeOption).join('')+'</optgroup></select></label>';
- modal(s?'Redigér rejsepunkt':'Tilføj rejsepunkt',dateFields+picker+field('Rejsepunktets navn','name',p?.name,'Fx Central Park','text',true)+field('Adresse eller søgning i Maps','query',p?.query,'Søg efter sted, adresse eller by')+'<label>Kategori<select name="category">'+options(categories,p?.category||'sight')+'</select></label><div class="form-grid">'+field('Tidspunkt','time',s?.time,'','time')+'<label>Transport hertil<select name="mode">'+options(modes,s?.mode||'unset')+'</select></label></div>'+area('Transportnoter','transport',s?.transport,'Fx PATH Newport → 33rd Street')+area('Noter','note',s?.note,'Billetter, åbningstid, pris m.m.'),v=>{
+ modal(s?'Redigér rejsepunkt':'Tilføj rejsepunkt',dateFields+picker+field('Rejsepunktets navn','name',p?.name,'Fx Central Park','text',true)+field('Adresse eller søgning i Maps','query',p?.query,'Søg efter sted, adresse eller by')+'<label>Kategori<select name="category">'+options(categories,p?.category||'sight')+'</select></label><div class="form-grid">'+field('Tidspunkt','time',s?.time,'','time')+'<label>Transport hertil<select name="mode">'+options(modes,s?.mode||'unset')+'</select></label></div>'+(s?.legDeleted?'<p class="hint">Transportetapen er slettet. Vælg en transportform for at tilføje den igen.</p>':'')+area('Transportnoter','transport',s?.transport,'Fx PATH Newport → 33rd Street')+area('Noter','note',s?.note,'Billetter, åbningstid, pris m.m.'),v=>{
  if(!v.name.trim())return false;
  const target=db.days.find(x=>x.id===v.dayId&&x.tripId===tripId);if(!target)return false;
  const oldPlace=s?placeFor(db,s):null,savedId=dialog.querySelector('#saved-place')?.value;
@@ -335,6 +335,7 @@ function stopModal(s=null,preset=null){
  if(s){
  if(same){s.placeId=saved.id}else if(oldPlace.name!==values.name||oldPlace.query!==values.query||oldPlace.category!==values.category){const np={id:uid(),tripId,name:values.name,query:values.query,category:values.category};db.places.push(np);s.placeId=np.id}
  Object.assign(s,{time:v.time,mode:v.mode,note:v.note,transport:v.transport});
+ if(s.legDeleted&&(v.mode!=='none'||v.transport.trim()))delete s.legDeleted;
  if(s.dayId!==target.id){const old=s.dayId,beforeOld=legOrigins(db,old),beforeTarget=legOrigins(db,target.id);s.dayId=target.id;s.order=stopsFor(db,target.id).filter(x=>x.id!==s.id).length;stopsFor(db,old).forEach((x,i)=>x.order=i);reviewChangedLegs(db,old,beforeOld);reviewChangedLegs(db,target.id,beforeTarget)}
  }else insertStop(db,target,values);
  dayId=target.id;persist('Rejsepunktet er gemt');return true;
@@ -414,7 +415,7 @@ function exportData(raw){
 }
 async function cacheApp(){
  if(!('serviceWorker' in navigator)){notify('Browseren understøtter ikke offline-app.');return}
- try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v32');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
+ try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v33');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action,id=el.dataset.id;
@@ -427,6 +428,7 @@ document.addEventListener('click',async e=>{
  if(a==='today'){dayId=id;render();return}
  if(a==='go-next'){document.getElementById('point-'+id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
  if(a==='edit-leg')return legModal(db.stops.find(x=>x.id===id));
+ if(a==='delete-leg'){if(confirm('Slet transportetapen? Begge rejsepunkter bevares.')){if(removeLeg(db,id)){dialog.close();persist('Transportetapen er slettet')}}return}
  if(a==='view-photo')return viewStopPhoto(db.stops.find(x=>x.id===id));
  if(a==='view'){view=el.dataset.view;render();return}
  if(a==='trip'){setTrip(id);return}
@@ -515,4 +517,4 @@ async function start(){
  if(!db.trips.length&&needsIntro())welcome();
 }
 start();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v32')).match('./index.html');if(view==='settings')render()}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v33')).match('./index.html');if(view==='settings')render()}).catch(()=>{});

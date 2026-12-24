@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed} from './seed.mjs';
-import {insertStop,createTrip,daysFor,localDate,initialDay,nextStop,legsFor,reorder,validateDB,mapsRoute,removeStop} from '../domain.mjs';
+import {snapshot,appendCopy} from '../share-data.mjs';
+import {insertStop,createTrip,daysFor,localDate,initialDay,nextStop,legsFor,reorder,validateDB,mapsRoute,removeStop,removeLeg} from '../domain.mjs';
 function plan(){
  const db=seed(),trip=createTrip(db,{name:'Test',destination:'Oslo',start:'2027-01-01',end:'2027-01-02'});
  const day=daysFor(db,trip.id)[0];
@@ -40,4 +41,25 @@ test('Maps uses current location for a point and explicit endpoints for a leg',(
  const leg=new URL(mapsRoute(a,b,'transit')).searchParams;
  assert.equal(leg.get('origin'),a.query);assert.equal(leg.get('travelmode'),'transit');
  for(const mode of ['unset','none'])assert.equal(mapsRoute(a,b,mode),'');
+});
+
+test('Deleting a leg clears just transport and preserves both endpoints and notes through backup and sharing',()=>{
+ const {db,trip,day,stops}=plan();
+ const s=stops[1];
+ Object.assign(s,{mode:'transit',transport:'Line 2',durationMinutes:20,distanceKm:3,routeReview:true,note:'Tickets'});
+ const before=structuredClone(db);
+ assert.equal(removeLeg(db,stops[0].id),false);
+ assert.equal(removeLeg(db,s.id),true);
+ assert.equal(removeLeg(db,s.id),false);
+ assert.deepEqual(db.places,before.places);
+ assert.deepEqual(db.stops.filter(x=>x.id!==s.id),before.stops.filter(x=>x.id!==s.id));
+ assert.deepEqual(s,{...before.stops.find(x=>x.id===s.id),mode:'none',transport:'',durationMinutes:null,distanceKm:null,routeReview:false,legDeleted:true});
+ assert.ok(validateDB(JSON.parse(JSON.stringify(db))));
+ const copy=appendCopy(db,snapshot(db,trip.id),'deleted-leg-test');
+ assert.equal(copy.next.stops.filter(x=>x.tripId===copy.id&&x.legDeleted).length,1);
+ reorder(db,stops[3].id,-1);
+ assert.equal(s.legDeleted,true);
+ reorder(db,s.id,1);
+ assert.equal(s.legDeleted,undefined);
+ assert.equal(s.mode,'unset');
 });
