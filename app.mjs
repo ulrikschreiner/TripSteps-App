@@ -1,4 +1,4 @@
-import {safeGuideURL,validGuide,searchWiki} from './point-guide.mjs';
+import {safeGuideURL,validGuide,searchExactPlaces,fetchPlaceInfo} from './point-guide.mjs';
 import {sharing} from './share-ui.mjs';
 import {canSend} from './share-config.mjs';
 import {hotelPhotos} from './hotel-photos.mjs';
@@ -161,7 +161,7 @@ function places(){
 }
 function welcome(replay=false){openIntro({hasTrips:db.trips.length>0,icon:categoryIcon,create:()=>importer.chooser(),replay})}
 function settings(){
- return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Du bruger TripSteps uden login. Dine rejser er gemt i denne browser på denne enhed. Andre, der bruger samme browserprofil, kan se dem.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Modtag en delt rejse via + Ny rejse i rejseoversigten.</p>'+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 34 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
+ return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Du bruger TripSteps uden login. Dine rejser er gemt i denne browser på denne enhed. Andre, der bruger samme browserprofil, kan se dem.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Modtag en delt rejse via + Ny rejse i rejseoversigten.</p>'+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 35 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
 }
 function empty(){return '<div class="card empty"><h1>Din næste rejse starter her</h1><p>Opret, modtag eller importér en rejse.</p>'+btn('add-trip','＋ Ny rejse','btn primary')+'</div>'}
 function storageWarning(){
@@ -363,37 +363,56 @@ function savePointGuide(s,guide){
 }
 function showGuide(s){
  if(!s)return;const p=placeFor(db,s);if(!p)return;
- const guide=s.guide||{},image=photoFor(s,p),wiki=guide.wiki;
+ const guide=s.guide||{},place=guide.place,wiki=guide.wiki,image=photoFor(s,p)||guide.photo,tripDestination=trip()?.destination||'';
+ const verified=!!(place&&wiki?.placeId===place.id);
  const section=(title,body)=>'<section class="guide-section"><h3>'+title+'</h3>'+body+'</section>';
  const textBlock=v=>'<p class="guide-text">'+E(v)+'</p>';
- const wikipedia=wiki?section('Om stedet','<strong>'+E(wiki.title)+'</strong>'+textBlock(wiki.extract)+'<div class="guide-credit">'+guideAnchor(wiki.url,'Wikipedia · '+(wiki.lang==='da'?'Dansk':'Engelsk'),'text-link')+' · '+guideAnchor('https://creativecommons.org/licenses/by-sa/4.0/','CC BY-SA 4.0','text-link')+'</div><p class="guide-credit">Uddrag gemt '+E(wiki.savedAt.slice(0,10))+' · Åbn kilden for nyeste oplysninger.</p>'):'';
+ const wikiBody=wiki?'<strong>'+E(wiki.title)+'</strong>'+textBlock(wiki.extract)+'<div class="guide-credit">'+guideAnchor(wiki.url,'Wikipedia · '+(wiki.lang==='da'?'Dansk':'Engelsk'),'text-link')+' · '+guideAnchor('https://creativecommons.org/licenses/by-sa/4.0/','CC BY-SA 4.0','text-link')+'</div>':'';
+ const wikipedia=verified?section('Om stedet',wikiBody):wiki?'<details class="guide-section"><summary>Tidligere gemt artikel (ikke stedbekræftet)</summary><div class="guide-credit">Denne artikel er fra den tidligere søgning. Kontrollér den, eller find det konkrete sted igen.</div>'+wikiBody+'</details>':'';
+ const facts=place?section('Stedoplysninger','<strong>'+E(place.name)+'</strong><p class="guide-address">'+E(place.address)+'</p>'+(place.hours?'<p class="guide-text"><b>Registrerede åbningstider</b> · '+E(place.hours)+'</p>':'')+(place.phone?'<p class="guide-text"><b>Telefon:</b> '+E(place.phone)+'</p>':'')+'<div class="guide-links">'+(place.website?guideAnchor(place.website,'Stedets hjemmeside'):'')+guideAnchor(place.source,'Se stedets kilde')+'</div><p class="guide-credit">Steddata: © OpenStreetMap-bidragydere. '+guideAnchor('https://www.openstreetmap.org/copyright','Licens','text-link')+' · Kontrollér åbningstider hos stedet.</p>'):'';
  const ownLinks=guide.links?.length?section('Links','<div class="guide-links">'+guide.links.map(l=>guideAnchor(l.url,l.title)).join('')+'</div>'):'';
- const body='<div class="guide-heading"><span class="category cat-text-'+E(p.category)+'">'+E(categories[p.category]||'Andet')+'</span>'+(s.time?'<span class="guide-time">Kl. '+E(s.time)+'</span>':'')+'</div>'+photoHTML(image,p.name)+(p.query&&p.query!==p.name?'<p class="guide-address">'+E(p.query)+'</p>':'')+'<div class="guide-links">'+link(mapsSearch(p),'Åbn sted i Google Maps','btn secondary')+'</div>'+
- (guide.description?section('Min beskrivelse',textBlock(guide.description)):'')+wikipedia+(s.note?section('Mine noter',textBlock(s.note)):'')+ownLinks+
- (!guide.description&&!wiki&&!s.note&&!guide.links?.length?'<p class="hint">Der er endnu ikke tilføjet information om dette rejsepunkt.</p>':'')+
- '<section class="guide-section"><h3>Find information om stedet</h3><p class="hint">Søg på Wikipedia, og vælg selv den artikel, der passer til stedet. Gemte uddrag kan læses offline.</p><div class="guide-search"><label>Søgeord<input id="guide-query" maxlength="160" value="'+E(p.name.slice(0,160))+'"></label><label>Sprog<select id="guide-lang"><option value="da">Dansk</option><option value="en">Engelsk</option></select></label></div><button type="button" class="btn secondary wide" id="guide-find">'+(wiki?'Find en anden artikel':'Find information')+'</button><p id="guide-status" class="hint" role="status"></p><div id="guide-results" class="guide-results"></div></section>';
- modal(p.name,body,()=>false,btn('edit-guide','Redigér information','btn primary',idAttr(s.id)));
+ const region=(p.query&&p.query!==p.name?p.query.replace(p.name,'').replace(/^[\s,;-]+/,''):tripDestination)||tripDestination;
+ const webSearch='https://www.google.com/search?'+new URLSearchParams({q:[p.name,region,'official website'].filter(Boolean).join(' ')});
+ const body='<div class="guide-heading"><span class="category cat-text-'+E(p.category)+'">'+E(categories[p.category]||'Andet')+'</span>'+(s.time?'<span class="guide-time">Kl. '+E(s.time)+'</span>':'')+'</div>'+
+ (image?photoHTML(image,p.name):'<div class="guide-no-photo"><span>Intet bekræftet billede endnu</span>'+btn('find-stop-photo','Find billede','btn secondary',idAttr(s.id))+btn('stop-photo','Upload eget billede','btn secondary',idAttr(s.id))+'</div>')+
+ (p.query&&p.query!==p.name?'<p class="guide-address">'+E(p.query)+'</p>':'')+'<div class="guide-links">'+link(mapsSearch(place?{name:place.name,query:place.name+', '+place.address}:p),'Google Maps','btn secondary')+guideAnchor(webSearch,'Find officiel hjemmeside')+'</div>'+
+ facts+(guide.description?section('Min beskrivelse',textBlock(guide.description)):'')+wikipedia+(s.note?section('Mine noter',textBlock(s.note)):'')+ownLinks+
+ '<section class="guide-section"><h3>'+(place?'Opdatér stedoplysninger':'Find det konkrete sted')+'</h3><p class="hint">Søg med stedets navn og by eller adresse. Bekræft det rigtige sted; kun direkte tilknyttede oplysninger og frit licenserede billeder hentes.</p><div class="guide-search precise-search"><label>Stedets navn<input id="guide-query" maxlength="160" value="'+E(p.name.slice(0,160))+'"></label><label>By eller adresse<input id="guide-region" maxlength="160" value="'+E(region.slice(0,160))+'"></label></div><button type="button" class="btn primary wide" id="guide-find">Find sted og information</button><p id="guide-status" class="hint" role="status"></p><div id="guide-results" class="guide-results"></div></section>';
+ modal(p.name,body,()=>false,btn('edit-guide','Redigér information','btn secondary',idAttr(s.id)));
  dialog.classList.add('point-guide-dialog');
  dialog.querySelector('button[type="submit"]').hidden=true;
  const close=dialog.querySelector('.modal-actions [data-action="close"]');if(close)close.textContent='Luk';
- const search=dialog.querySelector('#guide-find'),query=dialog.querySelector('#guide-query'),lang=dialog.querySelector('#guide-lang'),status=dialog.querySelector('#guide-status'),results=dialog.querySelector('#guide-results');
+ const search=dialog.querySelector('#guide-find'),query=dialog.querySelector('#guide-query'),location=dialog.querySelector('#guide-region'),status=dialog.querySelector('#guide-status'),results=dialog.querySelector('#guide-results');
  let request=0;
  search.onclick=async()=>{
-  const number=++request,q=query.value.trim(),language=lang.value;
-  if(q.length<2){status.textContent='Indtast et søgeord.';return}
-  results.innerHTML='';status.textContent='Søger på Wikipedia …';search.disabled=true;
+  const number=++request,q=query.value.trim(),r=location.value.trim();
+  if(q.length<2||!r){status.textContent='Indtast både et stednavn og en by eller adresse.';return}
+  results.innerHTML='';status.textContent='Finder stedet ud fra navn og adresse …';search.disabled=true;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   let candidates=await searchWiki(q,language,{signal:controller.signal});
-   if(!candidates.length&&language==='da')candidates=await searchWiki(q,'en',{signal:controller.signal});
+   const candidates=await searchExactPlaces(q,r,p.category,{signal:controller.signal});
    if(number!==request||!status.isConnected||!dialog.open)return;
-   status.textContent=candidates.length?'Vælg den artikel, der passer til rejsepunktet.':'Ingen artikler fundet. Prøv et andet navn eller sprog.';
-   results.innerHTML=candidates.map((w,i)=>'<article class="guide-result"><strong>'+E(w.title)+'</strong><span class="guide-credit">'+(w.lang==='da'?'Dansk':'Engelsk')+'</span><p>'+E(w.extract)+'</p><div class="guide-links">'+guideAnchor(w.url,'Læs på Wikipedia')+'<button type="button" class="btn primary" data-guide-result="'+i+'">Gem artikel</button></div></article>').join('');
-   results.querySelectorAll('[data-guide-result]').forEach(b=>b.onclick=()=>{const wiki=candidates[Number(b.dataset.guideResult)];if(wiki&&savePointGuide(s,{...(s.guide||{}),wiki}))showGuide(s)});
-  }catch{if(status.isConnected&&dialog.open)status.textContent='Wikipedia kan ikke tilgås lige nu. Kontrollér internetforbindelsen og prøv igen.'}
+   status.textContent=candidates.length?'Vælg det sted, hvis adresse passer til din rejse.':'Ingen præcise stedmatch. Ret stednavn eller by/adresse, eller brug stedets hjemmeside. Der gemmes ikke et tilfældigt resultat.';
+   results.innerHTML=candidates.map((c,i)=>'<article class="guide-result"><strong>'+E(c.name)+'</strong><p>'+E(c.address)+'</p><div class="guide-links">'+guideAnchor(c.source,'Kontrollér sted')+'<button type="button" class="btn primary" data-guide-result="'+i+'">Brug dette sted</button></div></article>').join('');
+   results.querySelectorAll('[data-guide-result]').forEach(b=>b.onclick=async()=>{
+    const candidate=candidates[Number(b.dataset.guideResult)];if(!candidate)return;
+    const run=++request;search.disabled=true;results.querySelectorAll('button').forEach(x=>x.disabled=true);status.textContent='Henter stedets registrerede oplysninger og billedkilde …';
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),22000);
+    try{
+     const found=await fetchPlaceInfo(candidate,{signal:ctrl.signal});
+     if(run!==request||!status.isConnected||!dialog.open)return;
+     const next={...(s.guide||{}),place:found.place};
+     if(found.wiki)next.wiki=found.wiki;
+     if(found.photo)next.photo=found.photo;else if(s.guide?.place?.id!==found.place.id)delete next.photo;
+     if(savePointGuide(s,next))showGuide(s);
+     else status.textContent='Kunne ikke gemme stedoplysningerne.';
+    }catch{if(status.isConnected&&dialog.open)status.textContent='Stedets oplysninger kunne ikke hentes. Prøv igen, eller åbn stedets hjemmeside.'}
+    finally{clearTimeout(timer);if(search.isConnected){search.disabled=false;results.querySelectorAll('button').forEach(x=>x.disabled=false)}}
+   });
+  }catch{if(status.isConnected&&dialog.open)status.textContent='Stedsøgning er ikke tilgængelig lige nu. Kontrollér internetforbindelsen og prøv igen.'}
   finally{clearTimeout(timeout);if(search.isConnected)search.disabled=false}
  };
- query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click()}};
+ for(const field of [query,location])field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click()}};
 }
 function editGuide(s){
  if(!s)return;const p=placeFor(db,s);if(!p)return;
@@ -409,7 +428,7 @@ function editGuide(s){
    if(!title||!url){dialog.querySelector('#guide-edit-status').textContent='Giv hvert link en titel og en gyldig http- eller https-adresse.';return false}
    links.push({title,url});
   }
-  const next={};if(v.description.trim())next.description=v.description.trim();if(links.length)next.links=links;if(guide.wiki&&!v.removeWiki)next.wiki=guide.wiki;
+  const next={...guide};delete next.description;delete next.links;if(v.description.trim())next.description=v.description.trim();if(links.length)next.links=links;if(v.removeWiki)delete next.wiki;
   if(savePointGuide(s,next))showGuide(s);return false;
  },btn('point-guide','Tilbage','btn secondary',idAttr(s.id)));
  dialog.classList.add('point-guide-dialog');
@@ -456,7 +475,8 @@ function findPhotos(record,kind){
  const p=kind==='stop'?placeFor(db,record):record;
  if(!p)return;
  const destination=db.trips.find(t=>t.id===p.tripId)?.destination||'';
- const query=(p.query||[p.name,destination].filter(Boolean).join(' ')).split(',').slice(0,2).join(' ').trim().slice(0,160);
+ const confirmed=kind==='stop'?record.guide?.place:null;
+ const query=(confirmed?[confirmed.name,confirmed.address].join(' '):[p.name,p.query&&p.query!==p.name?p.query:destination].filter(Boolean).join(' ')).trim().slice(0,160);
  photoTarget={record,kind};
  dialog.classList.remove('import-wide','photo-lightbox','point-guide-dialog');
  dialog.innerHTML='<div class="modal-head"><h2>Find billeder · '+E(p.name)+'</h2>'+btn('close','×','iconbutton','aria-label="Luk"')+'</div><div class="modal-body photo-search-body"><label>Søg efter stedet<input id="photo-query" maxlength="160" value="'+E(query)+'"></label>'+btn('search-photos','Søg igen','btn secondary')+'<p class="hint">Søger efter frit licenserede billeder via Openverse og Wikimedia Commons. Vælg det billede, der passer til stedet.'+(kind==='stop'?' Det valgte billede knyttes kun til dette rejsepunkt.':'')+'</p><div id="photo-results" aria-live="polite"></div></div><div class="modal-actions">'+btn(kind==='stop'?'stop-photo':'place-photo','Upload eget billede','btn secondary',idAttr(record.id))+btn('close','Luk','btn primary')+'</div>';
@@ -484,7 +504,7 @@ function exportData(raw){
 }
 async function cacheApp(){
  if(!('serviceWorker' in navigator)){notify('Browseren understøtter ikke offline-app.');return}
- try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v34');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
+ try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v35');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action,id=el.dataset.id;
@@ -588,4 +608,4 @@ async function start(){
  if(!db.trips.length&&needsIntro())welcome();
 }
 start();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v34')).match('./index.html');if(view==='settings')render()}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v35')).match('./index.html');if(view==='settings')render()}).catch(()=>{});

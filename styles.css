@@ -408,3 +408,7 @@ dialog.import-wide{width:min(760px,calc(100vw - 28px))}
 .point-guide-dialog .travel-photo img{width:100%;max-height:270px;object-fit:cover}
 .point-guide-dialog .modal-actions [hidden]{display:none}
 @media(max-width:400px){.point-guide-dialog .modal-body{padding:16px}.guide-search{grid-template-columns:1fr}.point-guide-link{font-size:12px}}
+.guide-no-photo{background:#15232b;border:1px dashed #3a5262;padding:16px;border-radius:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.guide-no-photo span{width:100%;font-size:14px;color:var(--muted)}
+.precise-search{grid-template-columns:1fr}
+.guide-section summary{cursor:pointer;color:#a9eedb;font-weight:650}

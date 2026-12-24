@@ -45,3 +45,41 @@ test('Travel point opens saved guide with safe links, notes, and source',async t
  const event=new Event('click');Object.defineProperty(event,'target',{value:{closest:selector=>selector==='[data-action]'?{dataset:{action:'point-guide',id:s.id},closest:()=>null}:null}});doc.dispatchEvent(event);
  assert.match(dialog.innerHTML,/Personal description/);assert.match(dialog.innerHTML,/Bring the voucher/);assert.match(dialog.innerHTML,/https:\/\/example\.com\/booking/);assert.match(dialog.innerHTML,/CC BY-SA 4\.0/);
 });
+
+test('Precise search uses name and geographic context and rejects unrelated suggestions',async()=>{
+ const {searchExactPlaces}=await import('../point-guide.mjs');
+ const feature=(name,id,osm_key='leisure',osm_value='park',city='New York')=>({properties:{name,osm_type:'W',osm_id:id,osm_key,osm_value,city,country:'USA'}});
+ const matches=await searchExactPlaces('Central Park','New York','sight',{fetcher:async url=>{
+  const u=new URL(url);assert.equal(u.hostname,'photon.komoot.io');assert.equal(u.searchParams.get('q'),'Central Park, New York');
+  return new Response(JSON.stringify({features:[feature('New York',1,'place','city'),feature('Park Avenue',2,'highway','residential'),feature('Central Park',3),feature('Central Park',4,'place','neighbourhood')]}));
+ }});
+ assert.deepEqual(matches.map(x=>x.id),['way/3']);
+ assert.match(matches[0].address,/New York/);
+});
+test('Selected map object provides the exact linked article, website and licensed image',async()=>{
+ const {fetchPlaceInfo}=await import('../point-guide.mjs');
+ const candidate={id:'way/3',name:'Central Park',address:'New York, USA',source:'https://www.openstreetmap.org/way/3'};
+ const calls=[];
+ const result=await fetchPlaceInfo(candidate,{fetcher:async url=>{
+  const u=new URL(url);calls.push(u);
+  if(u.hostname==='api.openstreetmap.org')return new Response(JSON.stringify({elements:[{type:'way',id:3,tags:{website:'https://example.com/park',wikipedia:'en:Central Park',wikidata:'Q123'}}]}));
+  if(u.hostname==='www.wikidata.org')return new Response(JSON.stringify({entities:{Q123:{sitelinks:{enwiki:{title:'Central Park'}},claims:{P18:[{mainsnak:{datavalue:{value:'Central Park.jpg'}}}]}}}}));
+  if(u.hostname==='en.wikipedia.org')return new Response(JSON.stringify({query:{pages:[{ns:0,title:'Central Park',extract:'Description of the park.',fullurl:'https://en.wikipedia.org/wiki/Central_Park'}]}}));
+  if(u.hostname==='commons.wikimedia.org')return new Response(JSON.stringify({query:{pages:[{title:'File:Central Park.jpg',imageinfo:[{mime:'image/jpeg',thumburl:'https://upload.wikimedia.org/example.jpg',descriptionurl:'https://commons.wikimedia.org/wiki/File:Central_Park.jpg',extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'},Artist:{value:'Photographer'},LicenseUrl:{value:'https://creativecommons.org/licenses/by-sa/4.0/'}}}]}]}}));
+  throw Error('Unexpected request');
+ }});
+ assert.equal(result.place.website,'https://example.com/park');
+ assert.equal(result.wiki.placeId,candidate.id);assert.equal(result.wiki.title,'Central Park');
+ assert.equal(result.photo.kind,'commons');assert.match(result.photo.src,/upload.wikimedia.org/);
+ assert.equal(calls.find(x=>x.hostname==='en.wikipedia.org').searchParams.get('titles'),'Central Park');
+ assert.equal(calls.find(x=>x.hostname==='commons.wikimedia.org').searchParams.get('titles'),'File:Central Park.jpg');
+ assert.ok(validGuide(result));
+ const db=seed(),s=db.stops[0];s.guide=result;
+ assert.ok(validateDB(db));assert.equal(snapshot(db,db.trips[0].id,{images:false}).stops[0].guide.photo,undefined);
+});
+test('No fallback to broad Wikipedia or random images if a place has no linked content',async()=>{
+ const {fetchPlaceInfo}=await import('../point-guide.mjs');
+ const calls=[];
+ const result=await fetchPlaceInfo({id:'node/3',name:'Example restaurant',address:'New York',source:'https://www.openstreetmap.org/node/3'},{fetcher:async url=>{calls.push(url);return new Response(JSON.stringify({elements:[{type:'node',id:3,tags:{amenity:'restaurant',website:'https://example.com/menu'}}]}))}});
+ assert.equal(calls.length,1);assert.equal(result.wiki,undefined);assert.equal(result.photo,undefined);assert.equal(result.place.website,'https://example.com/menu');
+});
