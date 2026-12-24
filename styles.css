@@ -355,3 +355,20 @@ dialog.import-wide{width:min(760px,calc(100vw - 28px))}
 .hotel-clear{justify-self:start}
 .hotel-search{border-top:1px solid #344454;padding-top:12px}
 .hotel-status{color:#99e3cf}
+
+.share-body p,.share-body details{line-height:1.55;margin:0;color:#c4d4de}
+.share-body .share-summary{display:grid;gap:7px;padding:17px;border-radius:15px;background:#183936;border:1px solid #335953;color:#cef5ec;overflow-wrap:anywhere}
+.share-summary strong{font-size:1.2rem;color:#fff}
+.share-summary span{font-size:.9rem}
+.share-body .share-check{display:flex;align-items:center;gap:12px;min-height:44px}
+.share-body .share-check input{width:21px;height:21px;accent-color:#77dec3}
+.share-qr{background:white;border-radius:14px;width:min(100%,260px);margin:auto}
+.share-qr svg{width:100%;display:block;fill:#0a1a1e;shape-rendering:crispEdges}
+.share-body .share-message{color:#92e9d4;overflow-wrap:anywhere}
+.share-message:empty{display:none}
+#active-links{display:grid;gap:10px;min-width:0}
+#active-links .share-item{height:auto;white-space:normal;overflow-wrap:anywhere}
+.share-body summary{cursor:pointer;color:#86e3ca;padding:8px 0}
+.share-body li{margin-bottom:6px;overflow-wrap:anywhere}
+#share-url,#incoming{width:100%;min-width:0;font-size:16px}
+.empty .receive-link{display:block;margin:12px auto}
