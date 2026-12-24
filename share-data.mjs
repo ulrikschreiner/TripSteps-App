@@ -1,3 +1,4 @@
+import {guideForShare} from './point-guide.mjs';
 import {uid,validateDB} from './domain.mjs';
 const pick=(item,keys)=>Object.fromEntries(keys.split(' ').filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
 function photo(value){
@@ -17,7 +18,7 @@ export function snapshot(db,id,{images=true,notes=true}={}){
  if(images&&trip.coverImage)t.coverImage=photo(trip.coverImage);
  const days=rows('days').map(d=>pick(d,'id tripId date title'));
  const places=rows('places').map(p=>copyFields(p,'id tripId name query category',images));
- const stops=rows('stops').map(s=>({...copyFields(s,'id tripId dayId placeId time mode order durationMinutes distanceKm routeReview legDeleted',images),note:notes?s.note:'',transport:notes?s.transport:'',completed:false}));
+ const stops=rows('stops').map(s=>({...copyFields(s,'id tripId dayId placeId time mode order durationMinutes distanceKm routeReview legDeleted',images),...(guideForShare(s.guide,notes)?{guide:guideForShare(s.guide,notes)}:{}),note:notes?s.note:'',transport:notes?s.transport:'',completed:false}));
  return {version:1,trip:t,days,places,stops};
 }
 export function unpack(data){

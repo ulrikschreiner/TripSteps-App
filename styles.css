@@ -382,3 +382,29 @@ dialog.import-wide{width:min(760px,calc(100vw - 28px))}
 .share-body,.share-transfer{grid-template-columns:minmax(0,1fr)}
 .mobile-trip select{flex:1;min-width:0}
 @media(max-width:540px){.mobile-trip label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+
+/* Point information, deliberately separate from the daily timeline. */
+.point-guide-title{border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-align:left;padding:0;cursor:pointer;overflow-wrap:anywhere;line-height:inherit}
+.point-guide-title:hover,.point-guide-title:focus-visible{color:#99e3cf;text-decoration:underline}
+.point-guide-link{border:0;background:transparent;color:#9be7d4;font-weight:650;font-size:13px;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:4px 2px;white-space:nowrap;cursor:pointer}
+.point-secondary{flex-wrap:wrap}
+.point-guide-dialog .modal-body{gap:15px}
+.guide-heading,.guide-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.guide-heading .category{font-size:13px}
+.guide-time,.guide-credit,.guide-address{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.guide-section{border-top:1px solid var(--line);padding-top:15px;display:grid;gap:9px;min-width:0}
+.guide-section h3{font-size:17px}
+.guide-section .hint{padding:0}
+.guide-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:16px}
+.guide-links{display:flex;gap:8px;flex-wrap:wrap}
+.guide-links .btn{min-height:44px;white-space:normal;height:auto;overflow-wrap:anywhere;max-width:100%}
+.guide-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,0.42fr);gap:10px}
+.guide-search label{min-width:0}
+.guide-results{display:grid;gap:10px}
+.guide-result,.guide-link-row{background:#14212c;border:1px solid #3a5262;padding:13px;border-radius:12px;display:grid;gap:9px;min-width:0}
+.guide-result p{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.guide-link-row+.guide-link-row{margin-top:10px}
+.guide-remove{justify-self:end}
+.point-guide-dialog .travel-photo img{width:100%;max-height:270px;object-fit:cover}
+.point-guide-dialog .modal-actions [hidden]{display:none}
+@media(max-width:400px){.point-guide-dialog .modal-body{padding:16px}.guide-search{grid-template-columns:1fr}.point-guide-link{font-size:12px}}

@@ -63,7 +63,7 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
   if(!canSend)return;
   const data=snapshot(db(),id);
   const links=readLinks().filter(x=>x.tripId===id);
-  const msg=page('Del rejse',summary(data)+'<p>Del en kopi af dagsplaner, steder og transport. Senere rettelser følger ikke med.</p><label class="share-check"><input id="include-images" type="checkbox" checked>Billeder og forside</label><label class="share-check"><input id="include-notes" type="checkbox">Noter og transportnoter</label><p>Alle med linket eller QR-koden kan hente kopien uden login i 7 dage. Del kun med personer, du har tillid til. Du kan lukke linket under Indstillinger på denne enhed.</p>'+(links.length?'<strong>Aktive links</strong><div id="active-links"></div>':''),B('make-link','Opret link og QR-kode',true));
+  const msg=page('Del rejse',summary(data)+'<p>Del en kopi af dagsplaner, steder og transport. Senere rettelser følger ikke med.</p><label class="share-check"><input id="include-images" type="checkbox" checked>Billeder og forside</label><label class="share-check"><input id="include-notes" type="checkbox">Noter, beskrivelser, egne links og transportnoter</label><p>Alle med linket eller QR-koden kan hente kopien uden login i 7 dage. Del kun med personer, du har tillid til. Du kan lukke linket under Indstillinger på denne enhed.</p>'+(links.length?'<strong>Aktive links</strong><div id="active-links"></div>':''),B('make-link','Opret link og QR-kode',true));
   if(links.length)list(get('#active-links'),links);
   get('#make-link').onclick=async e=>{
    const b=e.currentTarget;b.disabled=true;msg.textContent='Opretter link …';
