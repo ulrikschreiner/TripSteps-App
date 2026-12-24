@@ -15,7 +15,7 @@ const repo=new LocalRepository();
 let loaded,loadFailed=false,conflict=false;
 try{loaded=repo.load()}catch{loadFailed=true}
 let db=loaded||{version:VERSION,profile:{id:uid(),name:'',type:'local'},trips:[],days:[],places:[],stops:[]},saveFailed=false,offlineReady=false;
-const nyLink=new URLSearchParams(window.location?.search).get('rejse')==='new-york-2026';
+const legacyTrip=new URLSearchParams(window.location?.search).get('rejse');
 
 const app=document.querySelector('#app'),dialog=document.querySelector('#dialog'),toast=document.querySelector('#toast');
 let planMode=db.profile.planMode==='travel'?'travel':'planning';
@@ -152,7 +152,7 @@ function places(){
 }
 function welcome(replay=false){openIntro({hasTrips:db.trips.length>0,icon:categoryIcon,create:()=>importer.chooser(),replay})}
 function settings(){
- return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Din profil er gemt på denne enhed. Konto, login og synkronisering kommer i en senere version.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Tilføj en delt rejse uden at erstatte dine egne.</p>'+btn('receive-trip','Modtag rejse','btn primary')+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 29 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
+ return '<div class="page-title"><h1>Indstillinger</h1><p>Profil, offlineadgang og dine rejsedata</p></div><section class="card settings-card"><h2>Introduktion til TripSteps</h2>'+btn('intro','Se introduktionen igen','btn secondary')+'</section><section class="card settings-card"><h2>Din lokale profil</h2><p>Du bruger TripSteps uden login. Dine rejser er gemt i denne browser på denne enhed. Andre, der bruger samme browserprofil, kan se dem.</p><form id="profile-form"><label>Dit navn<input name="name" value="'+E(db.profile.name)+'" maxlength="60" required></label><button class="btn primary" type="submit">Gem profil</button></form></section><section class="card settings-card"><h2>Dagsplan</h2><label class="reorder-setting"><input type="checkbox" id="show-reorder" '+(db.profile.showReorder!==false?'checked':'')+'><span><strong>Vis Flyt op / Flyt ned</strong><small>Flyt rejsepunkterne direkte i dagsplanen.</small></span></label></section><section class="card settings-card"><h2>Installér på telefonen</h2><p>Åbn appens adresse i Safari på iPhone, tryk Del og vælg Føj til hjemmeskærm. På Android bruges browserens Installér app eller Føj til startskærm.</p><p>Når offline-filerne er hentet, kan dagsplanen tilgås uden internet. Ændringer gemmes lokalt på din enhed. Kort og nye billedsøgninger kræver internet.</p><div class="info-row"><span class="status-dot '+(offlineReady?'green':'')+'"></span>'+ (offlineReady?'Appens offline-filer er cachet.':'Offline-cache er ikke bekræftet i denne browser.')+'</div>'+(installEvent?btn('install','Installér app','btn primary'):'')+btn('cache','Klargør offline','btn secondary')+'</section><section class="card settings-card"><h2>Deling af rejser</h2><p>Tilføj en delt rejse uden at erstatte dine egne.</p>'+btn('receive-trip','Modtag rejse','btn primary')+(canSend?btn('manage-links','Aktive links','btn secondary'):'')+'</section><section class="card settings-card"><h2>Backup af rejser</h2><p>Download alle rejser som en JSON-fil. Importér filen på en anden enhed, eller gem den som backup. Import af en backup erstatter alle lokale rejsedata. Vil du oprette en rejse fra en PDF, vælg + Ny rejse. Der er endnu ikke automatisk synkronisering.</p><div class="action-row">'+btn('export','Eksportér backup','btn primary')+btn('import','Importér backup','btn secondary')+'</div><input hidden type="file" id="import-file" accept=".json,application/json"></section><section class="card settings-card"><h2>Om TripSteps</h2><p>Version 30 · Data gemmes lokalt i browseren. Ruter åbnes i Google Maps.</p>'+(trip()?btn('delete-trip','Slet aktiv rejse','btn danger'):'')+'</section>';
 }
 function empty(){return '<div class="card empty"><h1>Din næste rejse starter her</h1><p>Opret en rejse for at planlægge dag for dag.</p>'+btn('add-trip','＋ Opret rejse','btn primary')+btn('receive-trip','Modtag rejse','btn secondary receive-link')+'</div>'}
 function storageWarning(){
@@ -403,7 +403,7 @@ function exportData(raw){
 }
 async function cacheApp(){
  if(!('serviceWorker' in navigator)){notify('Browseren understøtter ikke offline-app.');return}
- try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v29');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
+ try{await navigator.serviceWorker.register('./sw.js');const reg=await navigator.serviceWorker.ready;const cache=await caches.open('tripsteps-v30');offlineReady=!!await cache.match('./index.html');render();notify(offlineReady?'Appens offline-filer er hentet.':'Offline-cache kunne ikke bekræftes.')}catch{notify('Offline-cache kunne ikke etableres i denne browser.')}
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action,id=el.dataset.id;
@@ -497,22 +497,12 @@ window.addEventListener('hashchange',incoming);
 async function start(){
  if(loadFailed)return recovery();
  if(incoming())return;
- if(nyLink){
-  try{
-   const {openNewYork}=await import('./new-york.mjs');
-   const result=openNewYork(db,repo);
-   db=result.db;
-   setTrip(result.trip.id);
-   if(result.added)notify('New York · Nytår er tilføjet til dine rejser');
-   return;
-  }catch{
-   render();
-   notify('Kunne ikke åbne testplanen. Kontrollér lokal lagring og netforbindelse.');
-   return;
-  }
+ if(legacyTrip==='new-york-2026'){
+  const existing=db.trips.find(t=>t.testPlan?.startsWith?.('nyc-'));
+  if(existing){setTrip(existing.id);return}
  }
  render();
  if(!db.trips.length&&needsIntro())welcome();
 }
 start();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v29')).match('./index.html');if(view==='settings')render()}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{offlineReady=!!await (await caches.open('tripsteps-v30')).match('./index.html');if(view==='settings')render()}).catch(()=>{});

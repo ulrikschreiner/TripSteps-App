@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed} from './seed.mjs';
 import {validateDB,createTrip,daysFor,stopsFor,placeFor,insertStop,reorder,removeStop,removeTrip,mapsRoute,LocalRepository} from '../domain.mjs';
-test('New York itinerary is valid and spans 8 days',()=>{let db=seed();assert.ok(validateDB(db));assert.equal(daysFor(db,db.trips[0].id).length,8);assert.ok(db.stops.length>50);assert.equal(db.days[0].date,'2026-12-28');assert.equal(db.days.at(-1).date,'2027-01-04')});
+test('Synthetic itinerary is valid and spans 8 days',()=>{let db=seed();assert.ok(validateDB(db));assert.equal(daysFor(db,db.trips[0].id).length,8);assert.ok(db.stops.length>50);assert.equal(db.days[0].date,'2031-05-01');assert.equal(db.days.at(-1).date,'2031-05-08')});
 test('new trip, activities, reorder and deletion',()=>{let db=seed();let t=createTrip(db,{name:'Test',destination:'Paris',start:'2027-07-01',end:'2027-07-02',travelers:5});let d=daysFor(db,t.id)[0];let a=insertStop(db,d,{name:'A',query:'A Paris'});let b=insertStop(db,d,{name:'B',query:'B Paris',mode:'transit'});assert.equal(stopsFor(db,d.id)[0].id,a.id);reorder(db,b.id,-1);assert.equal(stopsFor(db,d.id)[0].id,b.id);removeStop(db,a.id);assert.equal(stopsFor(db,d.id).length,1);removeTrip(db,t.id);assert.ok(validateDB(db));assert.equal(db.stops.filter(s=>s.tripId===t.id).length,0)});
 test('Google Maps transit and walking URLs contain origin and destination',()=>{const u=new URL(mapsRoute({query:'Newport PATH Station'},{query:'World Trade Center, New York'},'transit'));assert.equal(u.searchParams.get('api'),'1');assert.equal(u.searchParams.get('travelmode'),'transit');assert.equal(u.searchParams.get('origin'),'Newport PATH Station');assert.equal(u.searchParams.get('destination'),'World Trade Center, New York');assert.equal(mapsRoute(null,{name:'Place'},'none'),'')});
 test('repository and data backup format',()=>{let m=new Map();let repo=new LocalRepository({getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}),db=seed();repo.save(db);assert.deepEqual(repo.load(),db);assert.throws(()=>repo.save({version:1}));assert.equal(validateDB({...db,stops:[{...db.stops[0],placeId:'missing'}]}),false)});
@@ -48,9 +48,9 @@ test('standard accommodations are trip-specific, reusable and remain stored as p
 });
 import {photonCandidates,photonSearchURL,searchLocations} from '../location-search.mjs';
 test('address autocomplete formats real place results and removes duplicate suggestions',async()=>{
- const feature={properties:{name:'Example Hotel',street:'14th Street',housenumber:'180',city:'Jersey City',state:'New Jersey',country:'United States',countrycode:'US',postcode:'07310',osm_type:'W',osm_id:123}};
+ const feature={properties:{name:'Example Hotel',street:'Example Street',housenumber:'42',city:'Example City',state:'New Jersey',country:'United States',countrycode:'US',postcode:'00001',osm_type:'W',osm_id:123}};
  const payload={features:[feature,feature,{properties:{street:'Nørregade',housenumber:'10',postcode:'7100',city:'Vejle',country:'Danmark',countrycode:'DK'}}]};
- const suggestions=photonCandidates(payload);assert.equal(suggestions.length,2);assert.equal(suggestions[0].name,'Example Hotel');assert.match(suggestions[0].query,/Example Hotel, 180 14th Street, Jersey City New Jersey 07310, United States/);assert.match(suggestions[1].query,/Nørregade 10, 7100 Vejle, Danmark/);
+ const suggestions=photonCandidates(payload);assert.equal(suggestions.length,2);assert.equal(suggestions[0].name,'Example Hotel');assert.match(suggestions[0].query,/Example Hotel, 42 Example Street, Example City New Jersey 00001, United States/);assert.match(suggestions[1].query,/Nørregade 10, 7100 Vejle, Danmark/);
  const url=new URL(photonSearchURL('  New York  '));assert.equal(url.hostname,'photon.komoot.io');assert.equal(url.searchParams.get('q'),'New York');
  assert.deepEqual(await searchLocations('Example Hotel',{fetcher:async()=>({ok:true,json:async()=>payload})}),suggestions);
  assert.deepEqual(await searchLocations('ab',{fetcher:async()=>{throw Error('should not call')}}),[]);

@@ -4,7 +4,7 @@ import {seed} from './seed.mjs';
 import {validCoverPhoto,searchPhotos} from '../photos.mjs';
 import {validateDB,LocalRepository} from '../domain.mjs';
 import {fillPlacePhotos} from '../place-batch.mjs';
-import {openNewYork} from '../new-york.mjs';
+
 
 const photo={kind:'commons',src:'https://upload.wikimedia.org/a.jpg',source:'https://commons.wikimedia.org/wiki/File:A.jpg',license:'CC BY 4.0',author:'A',title:'New York'};
 test('Cover selection retains credits through backup and rejects unknown hosts',()=>{
@@ -61,9 +61,8 @@ test('Missing results are skipped and repeated service failures stop the batch',
  const r=await fillPlacePhotos({...o,search:async()=>{if(++count===1)return [];if(count===2)return [photo];throw Error('offline')}});
  assert.equal(r.saved,1);assert.equal(r.errors,3);assert.equal(r.reason,'network');
 });
-test('Original New York plan supports 50 automatic place photos without changing stops',async()=>{
- const db={version:1,profile:{id:'guest',name:''},trips:[],places:[],stops:[],days:[]};
- const ny=openNewYork(db,{save(){}});
+test('Synthetic trip supports 50 automatic place photos without changing stops',async()=>{
+ const db=seed(),ny={db,trip:db.trips[0]};
  const stops=structuredClone(ny.db.stops);
  const r=await fillPlacePhotos({...setup(),db:ny.db,tripId:ny.trip.id,save(data){assert.ok(validateDB(data))}});
  assert.equal(r.saved,50);assert.equal(stops.length,57);assert.deepEqual(ny.db.stops,stops);

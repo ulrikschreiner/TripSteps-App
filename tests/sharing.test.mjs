@@ -19,7 +19,7 @@ function fixture(){
 test('Only selected trip, no profile, notes or photos when excluded',()=>{
  const {db,t}=fixture();
  const s=snapshot(db,t.id,{images:false,notes:false});
- assert.doesNotMatch(JSON.stringify(s),/Ulrik|secret-marker|Test note|Other confidential trip|base64|ownerId/);
+ assert.doesNotMatch(JSON.stringify(s),/Testprofil|secret-marker|Test note|Other confidential trip|base64|ownerId/);
  assert.equal(s.days.length,8);assert.equal(s.stops.length,57);assert.equal(s.places.length,50);
  assert.ok(s.stops.every(x=>!x.completed&&!x.note&&!x.transport));
 });
@@ -57,7 +57,7 @@ test('Encrypted share round trip, wrong key, revocation and no caching',async()=
  const res=await call('GET','/'+id);
  assert.match(res.headers.get('Cache-Control'),/no-store/);
  const bytes=new Uint8Array(await res.arrayBuffer());
- assert.doesNotMatch(new TextDecoder().decode(bytes),/New York|Test note/);
+ assert.doesNotMatch(new TextDecoder().decode(bytes),/Eksempelrejse|Test note/);
  assert.deepEqual(await unseal(bytes,key),data);
  await assert.rejects(unseal(bytes,randomToken(32)));
  assert.equal((await call('DELETE','/'+id,randomToken(32))).status,403);
@@ -70,4 +70,30 @@ test('Expired links deny reads and remove the encrypted object',async()=>{
  rows.get('trip/'+id).customMetadata.expires='0';
  assert.equal((await call('GET','/'+id)).status,410);
  assert.equal(rows.size,0);
+});
+test('Guest sharing rejects cross-origin writes, oversized requests and enumeration',async()=>{
+ const {call}=mock();
+ const cross=await worker.fetch(new Request(origin+'/api/trips',{method:'POST',headers:{Origin:'https://example.net','X-Manage':randomToken(32)}}),{});
+ assert.equal(cross.status,403);
+ assert.equal((await call('POST','',randomToken(32),new Uint8Array(6000029))).status,413);
+ assert.equal((await call('GET','')).status,405);
+});
+test('The public endpoint never serves the old private itinerary',async()=>{
+ const res=await worker.fetch(new Request(origin+'/new-york.mjs'),{});
+ assert.equal(res.status,404);
+});
+test('A guest can create and import a snapshot in an unrelated browser without a login',async()=>{
+ const {db,t}=fixture();
+ const {key,body}=await seal(snapshot(db,t.id,{notes:false}));
+ const {call}=mock();
+ const {id}=await (await call('POST','',randomToken(32),body)).json();
+ const link=parseLink(shareOrigin+'/#trip='+id+'.'+key);
+ const res=await call('GET','/'+link.id);
+ const data=await unseal(new Uint8Array(await res.arrayBuffer()),link.key);
+ const guest={version:1,profile:{id:'another-device',name:''},trips:[],places:[],days:[],stops:[]};
+ const {next}=appendCopy(guest,data,id);
+ assert.equal(next.trips[0].ownerId,'another-device');
+ assert.equal(next.trips.length,1);assert.equal(next.stops.length,57);
+ assert.ok(next.stops.every(s=>!s.note&&!s.transport));
+ assert.equal(guest.trips.length,0);
 });

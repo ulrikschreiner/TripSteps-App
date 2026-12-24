@@ -19,7 +19,7 @@ export function parseLink(value){
  return {id:match[1],key:match[2]};
 }
 async function request(path,options={}){
- const res=await fetch(path,{cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000),...options});
+ const res=await fetch(path,{cache:'no-store',redirect:'error',referrerPolicy:'strict-origin',signal:AbortSignal.timeout(30000),...options});
  if(res.status===404||res.status===410)throw Error('Linket er udløbet, lukket eller ugyldigt.');
  if(res.status===429)throw Error('For mange delinger. Prøv igen senere.');
  if(!res.ok||res.headers.get('x-tripsteps')!=='1')throw Error('Deling er ikke tilgængelig lige nu.');
@@ -40,7 +40,7 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
  }
  function showLink(x){
   const link=urlFor(x),qr=qrPath(link);
-  const msg=page('Del rejse','<strong>'+E(x.name)+'</strong><p>Personer med adgang til TripSteps og linket kan hente en kopi indtil '+fmt(x.expires)+'. En importeret kopi kan ikke trækkes tilbage.</p><div class="share-qr"><svg viewBox="0 0 '+qr.size+' '+qr.size+'" role="img" aria-label="Scan for at åbne rejsen"><path d="'+qr.d+'"/></svg></div><label>Delingslink<input readonly id="share-url" value="'+E(link)+'"></label><button class="text-btn" type="button" id="revoke-link">Deaktivér link</button>',B('copy-link','Kopiér link')+(navigator.share?B('share-native','Del link',true):''));
+  const msg=page('Del rejse','<strong>'+E(x.name)+'</strong><p>Alle med linket kan hente en kopi uden login indtil '+fmt(x.expires)+'. En importeret kopi kan ikke trækkes tilbage.</p><div class="share-qr"><svg viewBox="0 0 '+qr.size+' '+qr.size+'" role="img" aria-label="Scan for at åbne rejsen"><path d="'+qr.d+'"/></svg></div><label>Delingslink<input readonly id="share-url" value="'+E(link)+'"></label><button class="text-btn" type="button" id="revoke-link">Deaktivér link</button>',B('copy-link','Kopiér link')+(navigator.share?B('share-native','Del link',true):''));
   const input=get('#share-url');
   input.onclick=()=>input.select();
   get('#copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(link);msg.textContent='Linket er kopieret.'}catch{input.select();msg.textContent='Markér og kopiér linket i feltet.'}};
@@ -62,7 +62,7 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
   if(!canSend)return;
   const data=snapshot(db(),id);
   const links=readLinks().filter(x=>x.tripId===id);
-  const msg=page('Del rejse',summary(data)+'<p>Del en kopi af dagsplaner, steder og transport. Senere rettelser følger ikke med.</p><label class="share-check"><input id="include-images" type="checkbox" checked>Billeder og forside</label><label class="share-check"><input id="include-notes" type="checkbox" checked>Noter og transportnoter</label><p>Modtageren skal have adgang til den private TripSteps-app. Linket gælder i 7 dage. Du kan lukke linket under Indstillinger på denne enhed.</p>'+(links.length?'<strong>Aktive links</strong><div id="active-links"></div>':''),B('make-link','Opret link og QR-kode',true));
+  const msg=page('Del rejse',summary(data)+'<p>Del en kopi af dagsplaner, steder og transport. Senere rettelser følger ikke med.</p><label class="share-check"><input id="include-images" type="checkbox" checked>Billeder og forside</label><label class="share-check"><input id="include-notes" type="checkbox">Noter og transportnoter</label><p>Alle med linket eller QR-koden kan hente kopien uden login i 7 dage. Del kun med personer, du har tillid til. Du kan lukke linket under Indstillinger på denne enhed.</p>'+(links.length?'<strong>Aktive links</strong><div id="active-links"></div>':''),B('make-link','Opret link og QR-kode',true));
   if(links.length)list(get('#active-links'),links);
   get('#make-link').onclick=async e=>{
    const b=e.currentTarget;b.disabled=true;msg.textContent='Opretter link …';
