@@ -1,3 +1,4 @@
+import {attachScanner} from './scan.mjs';
 import {snapshot,appendCopy,seal,unseal,randomToken} from './share-data.mjs';
 import {qrPath} from './vendor/qr/qr.mjs';
 import {shareOrigin,canSend} from './share-config.mjs';
@@ -86,27 +87,59 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
   page('Aktive links','<p>Links oprettet på denne enhed. Vælg et link for at dele det igen eller deaktivere det.</p><div id="active-links">'+(links.length?'':'Ingen aktive links.')+'</div>',btn('close','Luk','btn secondary'));
   list(get('#active-links'),links);
  }
+ function handoff(link){
+  const copy=get('#transfer-link');
+  if(!copy)return;
+  copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(link);copy.textContent='Kopieret · åbn nu TripSteps fra hjemmeskærmen'}
+   catch{const input=get('#manual-transfer');input.hidden=false;input.value=link;input.focus();input.select();copy.textContent='Kopiér linket i feltet nedenfor'}
+  };
+ }
  async function receive(value){
-  const msg=page('Modtag rejse','<label>Indsæt et delingslink fra TripSteps<input type="url" autocomplete="off" id="incoming" placeholder="https://…" value="'+E(value||'')+'"></label>',B('get-share','Vis rejse',true));
-  const b=get('#get-share'),field=get('#incoming');
+  const installed=navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  const external=ios&&!installed;
+  const msg=page('Modtag rejse','<div class="scan-options">'+B('scan-start','Scan QR-kode',true)+B('scan-picture','Vælg QR-billede')+'<input hidden type="file" accept="image/*" id="scan-file"></div><video id="scan-view" muted playsinline hidden></video><p id="scan-message" role="status"></p><label>Delingslink<input type="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="incoming" placeholder="Indsæt link fra TripSteps" value="'+E(value||'')+'"></label><p>Kameraet læser koden på din enhed.</p>',B('get-share','Vis rejse',true));
+  const b=get('#get-share'),field=get('#incoming'),picture=get('#scan-file'),scan=get('#scan-start'),photo=get('#scan-picture');
+  const stop=attachScanner({dialog,video:get('#scan-view'),start:scan,picture,message:get('#scan-message'),accept:link=>{
+   try{parseLink(link)}catch{return false}
+   field.value=link;b.click();return true;
+  }});
+  photo.onclick=()=>{stop();picture.click()};
+  field.onfocus=()=>stop();
+  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click()}};
   b.onclick=async()=>{
-   b.disabled=true;msg.textContent='Henter rejsen …';
+   stop();get('#scan-message').textContent='';
+   b.disabled=scan.disabled=photo.disabled=field.disabled=true;msg.textContent='Henter rejsen …';
    try{
     let x;
     try{x=parseLink(field.value)}catch{throw Error('Indsæt hele delingslinket fra TripSteps.')}
     const previous=db().trips.find(t=>t.importedLink===x.id);
-    if(previous){dialog.close();open(previous.id);notify('Rejsen er allerede tilføjet.');return}
+    const link=urlFor(x);
+    const transfer=external?'<section class="share-transfer"><strong>Har du TripSteps på hjemmeskærmen?</strong><p>Du er i browseren. Kopiér linket, åbn TripSteps fra dit appikon, og vælg Modtag rejse. Indsæt linket dér for at gemme i appen.</p>'+B('transfer-link','Kopiér link til appen',true)+'<input readonly hidden id="manual-transfer" aria-label="Delingslink til appen"></section>':'';
+    if(previous){
+     open(previous.id);
+     if(external){page('Allerede gemt i browseren',transfer,btn('close','Vis i browseren','btn secondary'));handoff(link)}
+     else{dialog.close();notify('Rejsen er allerede tilføjet.')}
+     return;
+    }
     const res=await request('/api/trips/'+x.id);
     const data=await unseal(new Uint8Array(await res.arrayBuffer()),x.key);
     if(!msg.isConnected||!dialog.open)return;
     const names=new Map(data.places.map(p=>[p.id,p.name]));
     const days=data.days.map(d=>'<li>'+E(date(d.date))+' · '+E(d.title||'Dagsplan')+'<ul>'+data.stops.filter(s=>s.dayId===d.id).sort((a,b)=>a.order-b.order).map(s=>'<li>'+E(s.time)+' '+E(names.get(s.placeId))+'</li>').join('')+'</ul></li>').join('');
-    const status=page('Delt med dig',summary(data)+'<details><summary>Se dagsprogrammer</summary><ol>'+days+'</ol></details><p>Du får en selvstændig kopi på denne enhed. Dine øvrige rejser bevares.</p><p>Bruger du TripSteps fra hjemmeskærmen? Du kan også indsætte linket dér under Indstillinger → Modtag rejse.</p>',B('add-copy','Tilføj til mine rejser',true));
+    const destination=installed?'i TripSteps på hjemmeskærmen':'i denne browser';
+    const status=page('Delt med dig',summary(data)+transfer+'<details><summary>Se dagsprogrammer</summary><ol>'+days+'</ol></details><p>Du kan gemme en selvstændig kopi '+destination+'. Dine øvrige rejser bevares.</p>',B('add-copy',external?'Gem kun i browseren':'Tilføj til mine rejser',!external));
+    handoff(link);
     get('#add-copy').onclick=()=>{
-     try{const copy=appendCopy(db(),data,x.id);save(copy.next);dialog.close();open(copy.id);notify('Rejsen er tilføjet.')}
-     catch{status.textContent='Kunne ikke gemme kopien. Kontrollér lagerpladsen, og genåbn linket. Dine andre rejser er uændrede.'}
+     try{
+      const copy=appendCopy(db(),data,x.id);
+      save(copy.next);dialog.close();open(copy.id);
+      notify('Rejsen er gemt '+destination+'.');
+      navigator.storage?.persist?.().catch(()=>{});
+     }catch(error){status.textContent=error.code==='conflict'?'Rejserne er ændret i et andet vindue. Genåbn appen og prøv igen.':'Kunne ikke bekræfte, at rejsen er gemt. Kontrollér lagerpladsen og prøv igen.'}
     };
-   }catch(err){b.disabled=false;msg.textContent=err instanceof TypeError||err.name==='OperationError'?'Kontrollér forbindelsen og delingslinket.':err.message}
+   }catch(err){b.disabled=scan.disabled=photo.disabled=field.disabled=false;msg.textContent=err instanceof TypeError||err.name==='OperationError'?'Kontrollér forbindelsen og delingslinket.':err.message}
   };
   if(value)b.click();
  }

@@ -372,3 +372,15 @@ dialog.import-wide{width:min(760px,calc(100vw - 28px))}
 .share-body li{margin-bottom:6px;overflow-wrap:anywhere}
 #share-url,#incoming{width:100%;min-width:0;font-size:16px}
 .empty .receive-link{display:block;margin:12px auto}
+
+.scan-options{display:flex;flex-wrap:wrap;gap:8px}
+.scan-options button{flex:1 1 125px;min-height:44px}
+#scan-view{width:100%;max-height:38dvh;background:#0a141b;object-fit:contain;border-radius:14px}
+#scan-message:empty,.share-body [hidden]{display:none}
+#scan-message{color:#92e9d4}
+.share-transfer{display:grid;gap:10px;padding:14px;background:#1f3345;border-radius:14px}
+.share-transfer button{white-space:normal;height:auto;min-height:44px}
+.share-body,.share-transfer{grid-template-columns:minmax(0,1fr)}
+.mobile-trip select{flex:1;min-width:0}
+.mobile-trip .receive-top{flex:none;padding:9px 11px;font-size:13px;min-height:44px}
+@media(max-width:540px){.mobile-trip label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

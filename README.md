@@ -1,6 +1,6 @@
 # TripSteps
 
-Dansk rejseplanlægger og installerbar webapp (PWA), version 30.
+Dansk rejseplanlægger og installerbar webapp (PWA), version 31.
 
 ## Start lokalt
 
@@ -19,7 +19,7 @@ Nye brugere kan åbne appen uden login og starter uden rejser. Brug et aktivt de
 
 Rejser gemmes lokalt i browseren for hver webadresse. Brug eksport og import under Indstillinger for at flytte en backup. Import erstatter eksisterende lokale rejser efter bekræftelse. Onlinesøgninger og ekstern navigation kræver netadgang.
 
-## Deling af rejser i version 30
+## Deling af rejser i version 31
 
 Vælg **Del rejse** for at oprette et link eller en QR-kode til en kopi af én rejse. Billeder og noter kan fravælges. Modtageren kan tilføje kopien uden at erstatte andre rejser. Der er ingen løbende synkronisering.
 
@@ -37,3 +37,9 @@ node scripts/validate-artifact.mjs
 - Serveren kræver en Cloudflare R2-binding ved navn `BUCKET` og kan bruges uden login. Alle med et aktivt link kan åbne den delte kopi. Udløb kontrolleres ved læsning. Gamle objekter ryddes op ved læsning eller oprettelse.
 - `share-config.mjs` angiver adressen til delingslinks. Den skal svare til den installation, der betjener `/api/trips`. GitHub Pages alene kan ikke køre denne server.
 - `tests/sharing.test.mjs` tester deling med simuleret lager.
+
+## Modtag på iPhone
+
+Åbn TripSteps fra hjemmeskærmen og vælg **Modtag rejse**. Scan QR-koden med kameraet, vælg et skærmbillede eller indsæt delingslinket. Tryk **Tilføj til mine rejser**. Hvis linket åbnes i Safari, kan du kopiere det og indsætte det i appen. Browseren og appen kan have hvert sit lager.
+
+QR-koder aflæses lokalt med jsQR 1.4.0. Licensen ligger i `vendor/jsqr/LICENSE`.

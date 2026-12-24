@@ -73,7 +73,7 @@ export class LocalRepository{
   this.blocked=false;
   return data;
  }
- save(db,{restore=false}={}){
+ save(db,{restore=false,verify=false}={}){
   if(!validateDB(db))throw Error('Ugyldige rejsedata');
   if(!this.original&&!this.blocked)this.load();
   if(!this.original||(this.blocked&&!restore))throw Error('Lagring er låst');
@@ -81,6 +81,7 @@ export class LocalRepository{
   if(current.key!==this.original.key||current.raw!==this.original.raw)
    throw Object.assign(Error('Rejsedata er ændret i et andet vindue.'),{code:'conflict'});
   this.storage.setItem(this.key,raw);
+  if(verify&&this.storage.getItem(this.key)!==raw)throw Error('Kunne ikke bekræfte lagring');
   this.original={key:this.key,raw};
   this.blocked=false;
  }

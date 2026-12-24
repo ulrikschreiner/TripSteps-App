@@ -1,5 +1,5 @@
-const CACHE='tripsteps-v30';
-const ASSETS=['./','./index.html','./styles.css','./app.mjs','./share-config.mjs','./share-data.mjs','./share-ui.mjs','./vendor/qr/qr.mjs','./domain.mjs','./trip-import.mjs','./import-ui.mjs','./maps-launch.mjs','./photos.mjs','./hotel-photos.mjs','./place-batch.mjs','./location-search.mjs','./intro.mjs','./intro.css','./intro-lake.webp','./intro-banff.webp','./manifest.webmanifest','./icon-v10-192.png','./icon-v10-512.png'];
+const CACHE='tripsteps-v31';
+const ASSETS=['./','./index.html','./styles.css','./app.mjs','./share-config.mjs','./share-data.mjs','./share-ui.mjs','./scan.mjs','./vendor/jsqr/decode.mjs','./vendor/qr/qr.mjs','./domain.mjs','./trip-import.mjs','./import-ui.mjs','./maps-launch.mjs','./photos.mjs','./hotel-photos.mjs','./place-batch.mjs','./location-search.mjs','./intro.mjs','./intro.css','./intro-lake.webp','./intro-banff.webp','./manifest.webmanifest','./icon-v10-192.png','./icon-v10-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('itineriqo-')||k.startsWith('tripsteps-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(new URL(e.request.url).pathname==='/new-york.mjs'||new URL(e.request.url).pathname.startsWith('/api/')||e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
