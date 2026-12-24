@@ -84,6 +84,8 @@ test('Installed app imports a real encrypted snapshot and opens it after restart
  app.innerHTML='';
  await import('../app.mjs?installed-restart');
  assert.match(app.innerHTML,/<h1>Rejse fra familien<\/h1>/);
+ assert.doesNotMatch(app.innerHTML,/data-action="receive-trip"/);
+ assert.match(app.innerHTML,/＋ Ny rejse/);
 });
 test('iPhone browser offers a copy link for the installed app even on a repeat visit',async t=>{
  const {sharing}=await import('../share-ui.mjs');
@@ -95,4 +97,20 @@ test('iPhone browser offers a copy link for the installed app even on a repeat v
  assert.match(dialog.innerHTML,/Allerede gemt i browseren/);
  await controls['#transfer-link'].onclick();
  assert.equal(copied,link);
+});
+
+test('New trip chooser offers manual, receive and PDF in that order; receive opens its own flow',async()=>{
+ const {makeImportUI}=await import('../import-ui.mjs');
+ const controls={},calls=[];
+ const dialog={querySelector:k=>controls[k]??={}};
+ let title,body;
+ const ui=makeImportUI({dialog,modal:(t,b)=>{title=t;body=b},manual:()=>calls.push('manual'),receive:()=>calls.push('receive')});
+ ui.chooser();
+ assert.equal(title,'Ny rejse');
+ assert.deepEqual([...body.matchAll(/id="(new-[^"]+)"/g)].map(m=>m[1]),['new-manual','new-receive','new-pdf']);
+ assert.equal(controls['button[type="submit"]'].hidden,true);
+ controls['#new-manual'].onclick();
+ controls['#new-receive'].onclick();
+ assert.deepEqual(calls,['manual','receive']);
+ assert.equal(typeof controls['#new-pdf'].onclick,'function');
 });

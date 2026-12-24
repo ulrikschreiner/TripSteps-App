@@ -99,12 +99,13 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
   const installed=navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
   const external=ios&&!installed;
-  const msg=page('Modtag rejse','<div class="scan-options">'+B('scan-start','Scan QR-kode',true)+B('scan-picture','Vælg QR-billede')+'<input hidden type="file" accept="image/*" id="scan-file"></div><video id="scan-view" muted playsinline hidden></video><p id="scan-message" role="status"></p><label>Delingslink<input type="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="incoming" placeholder="Indsæt link fra TripSteps" value="'+E(value||'')+'"></label><p>Kameraet læser koden på din enhed.</p>',B('get-share','Vis rejse',true));
+  const msg=page('Modtag rejse','<div class="scan-options">'+B('scan-start','Scan QR-kode',true)+B('scan-picture','Vælg QR-billede')+'<input hidden type="file" accept="image/*" id="scan-file"></div><video id="scan-view" muted playsinline hidden></video><p id="scan-message" role="status"></p><label>Delingslink<input type="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="incoming" placeholder="Indsæt link fra TripSteps" value="'+E(value||'')+'"></label><p>Kameraet læser koden på din enhed.</p>',(value?'':btn('add-trip','Tilbage','btn secondary','id="receive-back"'))+B('get-share','Vis rejse',true));
   const b=get('#get-share'),field=get('#incoming'),picture=get('#scan-file'),scan=get('#scan-start'),photo=get('#scan-picture');
   const stop=attachScanner({dialog,video:get('#scan-view'),start:scan,picture,message:get('#scan-message'),accept:link=>{
    try{parseLink(link)}catch{return false}
    field.value=link;b.click();return true;
   }});
+  if(!value)get('#receive-back').onclick=stop;
   photo.onclick=()=>{stop();picture.click()};
   field.onfocus=()=>stop();
   field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click()}};
@@ -116,7 +117,7 @@ export function sharing({dialog,E,btn,db,save,open,notify}){
     try{x=parseLink(field.value)}catch{throw Error('Indsæt hele delingslinket fra TripSteps.')}
     const previous=db().trips.find(t=>t.importedLink===x.id);
     const link=urlFor(x);
-    const transfer=external?'<section class="share-transfer"><strong>Har du TripSteps på hjemmeskærmen?</strong><p>Du er i browseren. Kopiér linket, åbn TripSteps fra dit appikon, og vælg Modtag rejse. Indsæt linket dér for at gemme i appen.</p>'+B('transfer-link','Kopiér link til appen',true)+'<input readonly hidden id="manual-transfer" aria-label="Delingslink til appen"></section>':'';
+    const transfer=external?'<section class="share-transfer"><strong>Har du TripSteps på hjemmeskærmen?</strong><p>Du er i browseren. Kopiér linket, åbn TripSteps fra dit appikon, og vælg + Ny rejse → Modtag rejse. Indsæt linket dér for at gemme i appen.</p>'+B('transfer-link','Kopiér link til appen',true)+'<input readonly hidden id="manual-transfer" aria-label="Delingslink til appen"></section>':'';
     if(previous){
      open(previous.id);
      if(external){page('Allerede gemt i browseren',transfer,btn('close','Vis i browseren','btn secondary'));handoff(link)}

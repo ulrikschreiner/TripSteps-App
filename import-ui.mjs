@@ -1,12 +1,13 @@
 import {readPdf,parseTripText,parseAIResult,chatGPTPrompt} from './trip-import.mjs';
 import {categories,modes} from './domain.mjs';
 
-export function makeImportUI({dialog,modal,E,btn,field,options,manual,saveTrip,notify}){
+export function makeImportUI({dialog,modal,E,btn,field,options,manual,receive,saveTrip,notify}){
  const hideSave=()=>{dialog.querySelector('button[type="submit"]').hidden=true};
  function chooser(){
-  modal('Ny rejse','<div class="new-trip-choices"><button type="button" class="import-choice" id="new-manual"><span class="import-choice-icon">＋</span><span><strong>Opret rejse manuelt</strong><small>Byg dagsplanen fra bunden.</small></span></button><button type="button" class="import-choice" id="new-pdf"><span class="import-choice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h7"/></svg></span><span><strong>Importér eksisterende rejseplan</strong><small>Upload en PDF eller indsæt rejsetekst.</small></span></button></div>',()=>false);
+  modal('Ny rejse','<div class="new-trip-choices"><button type="button" class="import-choice" id="new-manual"><span class="import-choice-icon">＋</span><span><strong>Opret rejse manuelt</strong><small>Byg dagsplanen fra bunden.</small></span></button><button type="button" class="import-choice" id="new-receive"><span class="import-choice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h3v3h-6v-3M12 12h.01M21 12h.01"/></svg></span><span><strong>Modtag rejse</strong><small>Scan en QR-kode eller indsæt et delingslink.</small></span></button><button type="button" class="import-choice" id="new-pdf"><span class="import-choice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h7"/></svg></span><span><strong>Importér eksisterende rejseplan</strong><small>Upload en PDF eller indsæt rejsetekst.</small></span></button></div>',()=>false);
   hideSave();
   dialog.querySelector('#new-manual').onclick=manual;
+  dialog.querySelector('#new-receive').onclick=()=>receive();
   dialog.querySelector('#new-pdf').onclick=()=>upload();
  }
  function assistantPanel(textProvider,filename,onResult){
